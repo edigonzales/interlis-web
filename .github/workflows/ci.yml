@@ -1,0 +1,61 @@
+name: Web CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.event_name }}-${{ github.ref }}
+  queue: max
+
+jobs:
+  check:
+    name: JVM, TeaVM and Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Read the Node pin
+        id: node
+        run: echo "version=$(sed -n 's/^nodeVersion=//p' gradle.properties)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+          cache-dependency-path: interlis-wasm-teavm/package-lock.json
+      - name: Install locked dependencies and Chromium
+        working-directory: interlis-wasm-teavm
+        run: |
+          npm ci
+          npm exec -- playwright install --with-deps chromium
+      - name: Test the bridge, both TeaVM runtimes, Worker and validation probe
+        run: |
+          ./gradlew --refresh-dependencies "-PnodeExecutable=$(command -v node)" check \
+            teavmJsTest teavmWasmTest browserClientTest browserSmoke validationBrowserSmoke
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: interlis-web-${{ github.sha }}
+          path: interlis-wasm-teavm/build/web/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: interlis-js-${{ github.sha }}
+          path: |
+            interlis-wasm-teavm/build/generated/teavm/js/interlis-compiler.js
+            LICENSE
+            licenses/
+          if-no-files-found: error

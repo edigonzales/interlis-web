@@ -14,8 +14,6 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     systemProperty 'file.encoding', 'UTF-8'
-    systemProperty 'testdata.dir', rootProject.file('testdata').absolutePath
-    systemProperty 'repo.root', rootProject.projectDir.absolutePath
 }
 
 tasks.withType(Javadoc).configureEach {

@@ -28,6 +28,8 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
    throw Error('actual CLI/compiler versions disagree');
  }
  for(const [file,sha256] of Object.entries(artifacts))if(hash(fs.readFileSync(path.join(root,file)))!==sha256)throw Error('browser artifact changed during preparation');
- const result={schemaVersion:'4.0',versions,gitCommit:versions.gitCommit,artifacts,resources};
+ const webGitCommit=process.argv[4];
+ if(!/^(?:[0-9a-f]{40}|unknown)$/.test(webGitCommit))throw Error('missing web revision');
+ const result={webGitCommit,schemaVersion:'4.0',versions,gitCommit:versions.gitCommit,artifacts,resources};
  fs.writeFileSync(path.join(web,'build-manifest.json'),JSON.stringify(result,null,2)+'\n');console.log('BROWSER_BUILD_MANIFEST_PASS',Object.keys(resources).length,versions.gitCommit);
 })().catch(error=>{console.error(error);process.exitCode=1;});

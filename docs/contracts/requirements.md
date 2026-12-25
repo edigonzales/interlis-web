@@ -1,0 +1,22 @@
+# Anforderungen an die portablen Backends
+
+| ID | Anforderung | Fachvertrag | Prüfhinweis |
+|---|---|---|---|
+| <a id="wasm-001"></a>`WASM-001` | Der portable Kern MUSS denselben fachlichen Java-Quellcode auf JVM und TeaVM verwenden. | [Vertrag](bridge-protocol.md) | Gemeinsame Module, keine zweite INTERLIS-Semantik in JavaScript. |
+| <a id="wasm-002"></a>`WASM-002` | Der vorhandene Syntaxversuch MUSS unter Gradle reproduziert werden. | [Vertrag](bridge-protocol.md) | Direkter Gradle-Build und native Tests der erzeugten Runtime. |
+| <a id="wasm-003"></a>`WASM-003` | TeaVM-/Web-Image-Annotationen und Laufzeittypen DÜRFEN nicht in Modell-, Syntax- oder Semantik-APIs gelangen. | [Vertrag](bridge-protocol.md) | Abhängigkeits-/Importprüfung. |
+| <a id="wasm-004"></a>`WASM-004` | Sprache und verwendete JDK-APIs MÜSSEN getrennt auf Portabilität geprüft werden. | [Vertrag](bridge-protocol.md) | Gezielte Sprach- und Laufzeitregressionen mit den tatsächlich generierten Artefakten. |
+| <a id="wasm-005"></a>`WASM-005` | Der portable Compiler MUSS eine echte semantische Strecke mit Imports, Vererbung, Domäne, Constraint und Fehlerzustand portieren. | [Vertrag](bridge-protocol.md) | Direkte JVM-Prüfungen und gezielte JS-/WasmGC-Assertions an öffentlichen Ergebnissen. |
+| <a id="wasm-006"></a>`WASM-006` | Vor einer Browserveröffentlichung MUSS die Integration mit Worker und Browserclient in den zugesagten Browsern geprüft werden. Die reguläre CI führt die kleine Integration in Chromium aus. | [Vertrag](bridge-protocol.md) | Echte Browserlaufzeit und protokollierte Version. Node liefert einen separaten Laufzeitnachweis. |
+| <a id="wasm-007"></a>`WASM-007` | Ein realer GraalVM-Web-Image-Vergleich MUSS vor der endgültigen Adapterentscheidung versucht und dokumentiert werden. | [Vertrag](bridge-protocol.md) | Build-/Laufresultat oder reproduzierbarer konkret belegter Blocker. |
+| <a id="wasm-008"></a>`WASM-008` | Das Browserprotokoll MUSS versioniert sein und grosse Zahlen, Revisionen und IDs verlustfrei übertragen. | [Vertrag](bridge-protocol.md) | Grenzwerte jenseits 2^53, Dezimalskalen, Unicode und JSON-Roundtrip. |
+| <a id="wasm-009"></a>`WASM-009` | Browser-Sitzungen MÜSSEN Änderungen, Analysen, Abfragen, Snapshotfreigabe und Schliessen unterstützen. | [Vertrag](bridge-protocol.md) | Durchgängige Mehrdatei-Editfolge im Worker. |
+| <a id="wasm-010"></a>`WASM-010` | Lange Analysen DÜRFEN den UI-Hauptthread nicht belegen. | [Vertrag](bridge-protocol.md) | Standardclient führt Compiler in eigenem Worker aus. |
+| <a id="wasm-011"></a>`WASM-011` | Abbruch und veraltete Antworten MÜSSEN mit dem tatsächlichen Ausführungsmodell vereinbar sein. | [Vertrag](bridge-protocol.md) | Laufender Worker kann beendet und aus Hostzustand neu aufgebaut werden. |
+| <a id="wasm-012"></a>`WASM-012` | Wasm und zugehörige Runtime-/Loaderdateien MÜSSEN zusammen versioniert ausgeliefert werden. | [Vertrag](bridge-protocol.md) | Frische Installation benötigt keine zufällig vorhandene alte Runtime. |
+| <a id="wasm-013"></a>`WASM-013` | Wasm-/JS-/JVM-Vergleiche MÜSSEN denselben Eingabestand und dieselben Optionen verwenden. | [Vertrag](bridge-protocol.md) | Bei einem direkten Vergleich dieselben Quellen und Compileroptionen verwenden. Die Backends beziehen ihre JVM-Laufzeitclosure über Gradle-Projektabhängigkeiten. |
+| <a id="wasm-014"></a>`WASM-014` | Kein Ziel DARF bei fehlender Verbraucherfähigkeit gültige Sprachelemente stillschweigend weglassen. | [Vertrag](bridge-protocol.md) | Typisierte Unsupported-Projektionsresultate. |
+| <a id="wasm-015"></a>`WASM-015` | Langzeitsitzungen MÜSSEN begrenzte Snapshot-/Cachehaltung und explizite Freigabe besitzen. | [Vertrag](bridge-protocol.md) | Wiederholte Edits mit begrenztem Speicherwachstum. |
+| <a id="wasm-016"></a>`WASM-016` | Native Image, Web Image und GraalWasm MÜSSEN in Code und Dokumentation korrekt unterschieden werden. | [Vertrag](bridge-protocol.md) | Benannte Tasks/Artefakte bezeichnen ihr reales Ziel. |
+| <a id="wasm-017"></a>`WASM-017` | Browser-Repositoryauflösung MUSS im Host liegen; der Kern erhält Quellen und Bindungen. | [Vertrag](bridge-protocol.md) | Compilerfixture funktioniert ohne Netzberechtigung. |
+| <a id="wasm-018"></a>`WASM-018` | Performanceaussagen MÜSSEN als Messungen, Ziele oder offene Hypothesen gekennzeichnet sein. | [Vertrag](bridge-protocol.md) | Rohdaten, Hardware-/Runtimeversion und Messmethode für jede veröffentlichte Zahl. |

@@ -1,0 +1,23 @@
+plugins {
+    id 'java-base'
+    id 'org.gradlex.java-module-testing' version '1.8.1' apply false
+}
+
+allprojects {
+    group = 'guru.interlis'
+    version = '0.2.0-SNAPSHOT'
+}
+
+subprojects { sub ->
+    sub.plugins.withId('java') { rootProject.tasks.named('check') { dependsOn "${sub.path}:check" } }
+}
+
+def nodeExecutable = providers.gradleProperty('nodeExecutable').orElse('node')
+tasks.register('checkNodeRuntime') {
+    group = 'verification'
+    doLast {
+        def actual = providers.exec { commandLine nodeExecutable.get(), '--version' }.standardOutput.asText.get().trim()
+        def expected = "v${providers.gradleProperty('nodeVersion').get()}"
+        if(actual != expected) throw new GradleException("Node ${expected} required; select -PnodeExecutable=/absolute/node")
+    }
+}

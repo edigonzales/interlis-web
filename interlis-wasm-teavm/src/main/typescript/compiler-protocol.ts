@@ -1,6 +1,6 @@
 /** Compiler bridge data. Revision and exact numerical payloads remain decimal strings. */
-import type {Revision, JsonValue, JsonObject, SourceRangeDto, SymbolRefDto, SourceAnchorDto} from '../../../../interlis-projection/src/main/typescript/diagram-document';
-export type {Revision, JsonValue, JsonObject, SourceRangeDto, SymbolRefDto, SourceAnchorDto} from '../../../../interlis-projection/src/main/typescript/diagram-document';
+import type {Revision, JsonValue, JsonObject, SourceRangeDto, SymbolRefDto, SourceAnchorDto} from '../../../build/diagram/diagram-document';
+export type {Revision, JsonValue, JsonObject, SourceRangeDto, SymbolRefDto, SourceAnchorDto} from '../../../build/diagram/diagram-document';
 export interface SessionLimits {
   readonly maxSourceUtf16Length: number; readonly maxTotalSourceUtf16Length: string;
   readonly maxSources: number; readonly maxRetainedSnapshots: number;
@@ -109,4 +109,4 @@ export type QueryResultDto = {readonly snapshotId:string} & (
    readonly metadata:readonly {readonly key:string; readonly text:string; readonly origin:OriginDto}[]; readonly effectiveMembers:readonly EffectiveMemberDto[];
    readonly translation?:{readonly sourceModel:string; readonly sourceTarget?:string; readonly origin?:OriginDto; readonly correspondences:readonly {readonly original:string; readonly translated:string}[]}}
 );
-export type {DiagramOptionsDto,DiagramRequestDto,DiagramMemberDto,DiagramCompartmentDto,DiagramNodeDto,DiagramContainerDto,DiagramEndpointDto,DiagramEdgeEndDto,DiagramEdgeDto,ProjectionNoticeDto,DiagramDocumentDto} from '../../../../interlis-projection/src/main/typescript/diagram-document';
+export type {DiagramOptionsDto,DiagramRequestDto,DiagramMemberDto,DiagramCompartmentDto,DiagramNodeDto,DiagramContainerDto,DiagramEndpointDto,DiagramEdgeEndDto,DiagramEdgeDto,ProjectionNoticeDto,DiagramDocumentDto} from '../../../build/diagram/diagram-document';

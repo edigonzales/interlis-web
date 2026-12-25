@@ -3,10 +3,10 @@ const esbuild=require('esbuild');
 const root=__dirname,output=path.join(root,'build/browser-tools'),types=path.join(output,'types');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const schemaSources = [
-  '../interlis-projection/src/main/resources/guru/interlis/projection/diagram-document-1.0.schema.json',
-  '../interlis-projection/src/main/resources/guru/interlis/projection/diagram-options-1.0.schema.json'
+  'build/diagram/diagram-document-1.0.schema.json',
+  'build/diagram/diagram-options-1.0.schema.json'
 ];
-const diagramTypes = '../interlis-projection/src/main/typescript/diagram-document.ts';
+const diagramTypes = 'build/diagram/diagram-document.ts';
 function run(args){cp.execFileSync(process.execPath,[path.join(root,'node_modules/typescript/bin/tsc'),...args],{cwd:root,stdio:'inherit'});}
 fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
 run(['-p','tsconfig.json']);

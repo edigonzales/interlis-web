@@ -15,11 +15,13 @@ const browsers = process.env.INTERLIS_BROWSER_CHECK === '1' ? {chromium, firefox
 test('browser manifest describes the packaged compiler', async () => {
   const manifest = JSON.parse(await readFile(path.join(web, 'build-manifest.json'), 'utf8'));
   const cliManifest = process.env.INTERLIS_CLI_VERSION_MANIFEST
-      ?? path.resolve(__dirname, '../../interlis-compiler-cli/build/version/version-manifest.json');
+      ?? path.resolve(__dirname, '../build/version/version-manifest.json');
   const versions = JSON.parse(await readFile(cliManifest, 'utf8'));
   assert.equal(manifest.schemaVersion, '4.0');
   assert.equal(Object.hasOwn(manifest, 'toolchain'), false);
   assert.deepEqual(manifest.versions, versions);
+  const revision = require('node:child_process').spawnSync('git', ['rev-parse', '--verify', 'HEAD'], {cwd: web, encoding: 'utf8'});
+  assert.equal(manifest.webGitCommit, revision.status === 0 ? revision.stdout.trim() : 'unknown');
   assert.equal(manifest.gitCommit, versions.gitCommit);
   assert.equal(Object.hasOwn(manifest, 'compilerCapabilities'), false);
   for (const name of ['interlis-compiler.wasm', 'interlis-compiler.wasm-runtime.js']) {

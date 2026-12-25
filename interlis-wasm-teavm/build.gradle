@@ -38,15 +38,69 @@ teavm {
     }
 }
 
-evaluationDependsOn(':interlis-compiler-cli')
-def cliVersion = project(':interlis-compiler-cli').tasks.named('writeVersionManifest')
-def cliVersionManifest = cliVersion.map { it.outputs.files.singleFile }
+configurations {
+    diagramContracts {
+        canBeConsumed = false
+        transitive = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+        }
+    }
+    compilerDistribution {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+dependencies {
+    diagramContracts "guru.interlis:interlis-projection:$interlisVersion"
+    compilerDistribution "guru.interlis:interlis-compiler-bindist:${interlisVersion}@zip"
+}
+
+tasks.register('extractDiagramContracts', Sync) {
+    from(configurations.diagramContracts.elements.map { zipTree(it.iterator().next().asFile) }) {
+        include 'guru/interlis/projection/diagram-document.ts', 'guru/interlis/projection/diagram-*-1.0.schema.json'
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('diagram')
+}
+
+// Compare the generated browser compiler with the public CLI on the same snapshot line.
+def cli = tasks.register('extractCompiler', Sync) {
+    from(configurations.compilerDistribution.elements.map { zipTree(it.iterator().next().asFile) }) {
+        include 'cli/lib/*.jar'
+    }
+    into layout.buildDirectory.dir('compiler')
+}
+def cliVersionManifest = layout.buildDirectory.file('version/version-manifest.json')
+def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+def cliVersion = tasks.register('writeVersionManifest') {
+    inputs.files cli
+    outputs.file cliVersionManifest
+    doLast {
+        def output = providers.exec {
+            commandLine launcher.get().executablePath.asFile, '--module-path',
+                    new File(cli.get().destinationDir, 'cli/lib'), '-m',
+                    'guru.interlis.compiler.cli/guru.interlis.cli.Main', 'version', '--json'
+        }.standardOutput.asText.get()
+        cliVersionManifest.get().asFile.setText(output, 'UTF-8')
+    }
+}
+
+def webCommit = providers.exec {
+    workingDir rootProject.projectDir
+    commandLine 'git', 'rev-parse', '--verify', 'HEAD'
+    ignoreExitValue = true
+}.standardOutput.asText.map { it.trim() ?: 'unknown' }
 
 tasks.register('prepareBrowserHarness', Sync) {
     group = 'verification'
     description = 'Copies the browser harness, WasmGC module and runtime into build/web.'
     dependsOn 'buildWasmGC', 'buildBrowserTools', cliVersion
     inputs.file cliVersionManifest
+    inputs.property 'webCommit', webCommit
     from 'src/main/web'
     from(layout.buildDirectory.dir('browser-tools'))
     from(layout.buildDirectory.dir('generated/teavm/wasm-gc')) {
@@ -59,7 +113,7 @@ tasks.register('prepareBrowserHarness', Sync) {
         providers.exec {
             workingDir rootProject.projectDir
             commandLine nodeExecutable.get(), rootProject.file('tools/release/browser-manifest.cjs'), layout.buildDirectory.dir('web').get().asFile,
-                    cliVersionManifest.get()
+                    cliVersionManifest.get().asFile, webCommit.get()
         }.result.get().assertNormalExitValue()
     }
 }
@@ -85,7 +139,7 @@ tasks.register('teavmWasmTest', Exec) {
 tasks.register('buildBrowserTools', Exec) {
     group = 'build'
     description = 'Checks the pinned TypeScript client and builds the browser modules.'
-    dependsOn ':checkNodeRuntime'
+    dependsOn ':checkNodeRuntime', 'extractDiagramContracts'
     workingDir = projectDir
     commandLine nodeExecutable.get(), 'build-browser-tools.cjs'
 }
@@ -103,7 +157,7 @@ tasks.register('browserSmoke', Exec) {
     dependsOn 'prepareBrowserHarness'
     workingDir = projectDir
     environment 'INTERLIS_BROWSER_CHECK', '0'
-    doFirst { environment 'INTERLIS_CLI_VERSION_MANIFEST', cliVersionManifest.get().absolutePath }
+    doFirst { environment 'INTERLIS_CLI_VERSION_MANIFEST', cliVersionManifest.get().asFile.absolutePath }
     commandLine nodeExecutable.get(), '--test', 'test/browser-smoke.test.cjs'
 }
 
@@ -113,7 +167,7 @@ tasks.register('browserCheck', Exec) {
     dependsOn 'prepareBrowserHarness'
     workingDir = projectDir
     environment 'INTERLIS_BROWSER_CHECK', '1'
-    doFirst { environment 'INTERLIS_CLI_VERSION_MANIFEST', cliVersionManifest.get().absolutePath }
+    doFirst { environment 'INTERLIS_CLI_VERSION_MANIFEST', cliVersionManifest.get().asFile.absolutePath }
     commandLine nodeExecutable.get(), '--test', 'test/browser-smoke.test.cjs'
 }
 
@@ -126,7 +180,9 @@ tasks.register('safariSmoke', Exec) {
 }
 
 tasks.named('prepareBrowserHarness') {
-    from(rootProject.file('testdata/reference/unicode/17.0.0/UNICODE-LICENSE.txt'))
+    from(rootProject.file('licenses/UNICODE-LICENSE.txt'))
+    from(rootProject.file('licenses')) { exclude 'UNICODE-LICENSE.txt'; into 'licenses' }
+    from(rootProject.file('LICENSE'))
 }
 
 sourceSets {
@@ -138,8 +194,9 @@ sourceSets {
 dependencies {
     // Exercise the published validator with the transfer and model modules under test.
     validationProbeImplementation("guru.interlis:interlis-validation:$validatorVersion") { transitive = false }
-    validationProbeImplementation project(':interlis-transfer')
-    validationProbeImplementation project(':interlis-compiler')
+    validationProbeImplementation "guru.interlis:interlis-model:$interlisVersion"
+    validationProbeImplementation "guru.interlis:interlis-transfer:$interlisVersion"
+    validationProbeImplementation "guru.interlis:interlis-compiler:$interlisVersion"
 }
 def validationWasm = tasks.register('buildValidationProbeWasm', org.teavm.gradle.tasks.GenerateWasmGCTask) {
     def compiler = tasks.named('generateWasmGC', org.teavm.gradle.tasks.GenerateWasmGCTask)

@@ -1,6 +1,17 @@
+plugins {
+    id 'java-library'
+    id 'org.gradlex.java-module-testing'
+}
+apply from: rootProject.file('gradle/java-conventions.gradle')
+
 dependencies {
-    implementation project(':interlis-workspace')
-    implementation project(':interlis-compiler')
-    implementation project(':interlis-projection')
-    implementation project(':interlis-model')
+    implementation "guru.interlis:interlis-workspace:$interlisVersion"
+    implementation "guru.interlis:interlis-compiler:$interlisVersion"
+    implementation "guru.interlis:interlis-projection:$interlisVersion"
+    implementation "guru.interlis:interlis-model:$interlisVersion"
+}
+
+testing.suites.test.useJUnitJupiter(libs.versions.junit.get())
+javaModuleTesting.whitebox(testing.suites.test) {
+    requires.add('org.junit.jupiter.api')
 }
