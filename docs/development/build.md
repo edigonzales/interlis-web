@@ -31,7 +31,7 @@ npm ci --prefix interlis-wasm-teavm
 - `--include-build` ersetzt die jeweiligen Maven-Module durch lokale Projekte. Gib einen oder beide Checkout-Pfade an. Für den Versionsvergleich bleibt die veröffentlichte CLI-Bindist massgeblich.
 
 ```sh
-./gradlew --include-build ../interlis-java --include-build ../interlis-validator \
+./gradlew --include-build ../interlis-compiler --include-build ../interlis-validator \
   "-PnodeExecutable=$INTERLIS_NODE" check browserClientTest browserSmoke validationBrowserSmoke
 ```
 
