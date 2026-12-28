@@ -18,3 +18,8 @@ wird er beendet, ausser der Browser legt die Seite im Navigationscache ab.
 
 Die Diagrammprobe zeigt Klassen, Mitglieder und Vererbung eines einzelnen
 Modells. Sie liest die statische Quelle unabhängig von den Lab-Entwürfen.
+
+Ab Diagramm 1.1.0 kann ein Aufrufer `data-mode="projection"` setzen und nach
+dem Einbinden der Komponente deren Eigenschaft `projection` mit der fertigen
+Projektion belegen. `undefined` leert die Anzeige. In diesem Modus öffnet das
+Diagramm keine eigene Sitzung. Der eigenständige Modus mit `src` bleibt verfügbar.

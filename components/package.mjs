@@ -32,7 +32,7 @@ for (const part of ["diagram", "runtime"]) {
     out + "/" + part + "/component.json",
     JSON.stringify({
       name: part,
-      version: "1.0.0",
+      version: part === "diagram" ? "1.1.0" : "1.0.0",
       compiler: manifest.gitCommit,
       api: 1,
       protocol: manifest.versions.protocol,
