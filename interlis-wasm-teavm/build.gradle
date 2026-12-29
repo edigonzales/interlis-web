@@ -224,3 +224,38 @@ dependencies {
 tasks.named('test') {
     inputs.file('test/LocalValidation.ili')
 }
+
+sourceSets {
+    xtf {
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+dependencies {
+    xtfImplementation('guru.interlis:interlis-explorer:0.1.0-SNAPSHOT') { transitive = false }
+    xtfImplementation 'guru.interlis:interlis-explorer-projection:0.1.0-SNAPSHOT'
+    xtfImplementation "guru.interlis:interlis-model:$interlisVersion"
+    xtfImplementation "guru.interlis:interlis-workspace:$interlisVersion"
+    xtfImplementation "guru.interlis:interlis-compiler:$interlisVersion"
+    xtfImplementation "guru.interlis:interlis-transfer:$transferVersion"
+    xtfImplementation "guru.interlis:interlis-xtf:$transferVersion"
+    // TeaVM lacks the StAX interfaces and QName. The JVM uses java.xml.
+    xtfRuntimeOnly 'stax:stax-api:1.0.1'
+}
+tasks.register('buildXtfWasm', org.teavm.gradle.tasks.GenerateWasmGCTask) {
+    def compiler = tasks.named('generateWasmGC', org.teavm.gradle.tasks.GenerateWasmGCTask)
+    dependsOn tasks.named('xtfClasses'), tasks.named('copyWasmGCRuntime')
+    classpath.from(provider { compiler.get().classpath }, sourceSets.xtf.runtimeClasspath)
+    daemonClasspath.from(provider { compiler.get().daemonClasspath })
+    mainClass.set('guru.interlis.wasm.xtf.XtfEntryPoint')
+    outputDir.set(layout.buildDirectory.dir('xtf').map { it.asFile })
+    targetFileName.set('xtf.wasm')
+    outOfProcess.set(true)
+    processMemory.set(compiler.flatMap { it.processMemory })
+}
+
+tasks.register('xtfBrowserSmoke', Exec) {
+    dependsOn 'buildXtfWasm', rootProject.tasks.named('checkNodeRuntime')
+    workingDir projectDir
+    commandLine nodeExecutable.get(), '--test', 'test/xtf-wasm.test.cjs'
+}

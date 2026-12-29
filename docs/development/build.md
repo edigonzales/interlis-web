@@ -49,3 +49,33 @@ Beim Import erfolgreich lokal geprüft mit Oracle GraalVM 25.0.3 und Binaryen 11
 ## CI und Auslieferung
 
 [Web CI](../../.github/workflows/ci.yml) prüft unter Linux bei Pull Requests, Push auf `main` und manuellem Start die JVM, TeaVM und Chromium. Erfolgreiche Pushes auf `main` stellen das vollständige Browserpaket `interlis-web-<commit>` und den separat getesteten JavaScript-Compiler `interlis-js-<commit>` als Actions-Artefakte bereit. Lade Wasm, Runtime, Client und Worker aus demselben Paket. Vor einer Browserfreigabe sind alle zugesagten Browser separat zu prüfen.
+
+## Streaming-XTF prüfen
+
+Verwende Java 25 und Node 24.22.0. Klone `interlis-compiler` und
+`interlis-explorer` neben `interlis-web`. Gradle bezieht `interlis-transfer`
+und `interlis-xtf` als Snapshots gemäss `transferVersion` in `gradle.properties`.
+Für einen Quellbuild beider Module ergänze `--include-build ../interlis-transfer`.
+Der Test verwendet die versionierten Beispieldaten aus
+`../interlis-explorer/testdata/reference/iox`. Alternativ bezeichnet
+`XTF_FIXTURES` den absoluten Pfad zum Verzeichnis mit ili23 und ili24.
+
+```sh
+npm ci --prefix interlis-wasm-teavm
+(cd interlis-wasm-teavm && npm exec -- playwright install chromium firefox webkit)
+./gradlew --include-build ../interlis-compiler --include-build ../interlis-explorer xtfBrowserSmoke
+XTF_BROWSER=firefox ./gradlew --include-build ../interlis-compiler --include-build ../interlis-explorer xtfBrowserSmoke
+XTF_BROWSER=webkit ./gradlew --include-build ../interlis-compiler --include-build ../interlis-explorer xtfBrowserSmoke
+```
+
+`buildXtfWasm` erzeugt das Modul unter
+`interlis-wasm-teavm/build/xtf/xtf.wasm`. Der Browsertest bündelt den
+Testworker im Speicher und lädt das echte Modul mit der passenden Runtime.
+Er prüft u.a. geteilte UTF-8-Zeichen, Abbruch, XML-Grenzen, verschachtelte
+Strukturen, Verweise, Geometrien und 10 000 Objekte in Transferreihenfolge.
+Die Probe wird separat ausgeführt und gehört nicht zum Compiler-Browserpaket.
+
+Die XTF-Probe verwendet zusätzlich das Modul `interlis-explorer-projection`.
+Sie prüft die SQL-Vervollständigung, getaggtes JSON, Listenpfade,
+Referenzen, DECIMAL-Grenzen und bei 10 000 Objekten die Anzahl der
+projizierten Zeilen. Die Diagnoseausgabe ist kein Bridge-Format.

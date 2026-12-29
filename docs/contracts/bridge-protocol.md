@@ -330,3 +330,53 @@ Definitionen; neue Konfigurationen erzeugen neue Captures. Gemeinsame portable
 Regressionsszenarien prüfen beide Sprachen, genaue Definition-/Originalziele,
 Priorität, fehlende transitive Abhängigkeiten, Entfernung und alte Snapshots.
 Keine Datei-/HTTP-/Lockcache-Implementierung wird in die portable Engine gezogen.
+
+## Separate XTF-Probe
+
+Die XTF-Probe verwendet ein eigenes WasmGC-Modul. Ihre Exporte `open`,
+`next` und `close` dienen ausschliesslich dem Integrationstest. Die
+Ereignisbeschreibungen sind kein Transferformat. Der produktive
+Compiler-Worker und das Protokoll 3.1 bleiben unverändert. Die Probe
+kompiliert jeweils eine eigenständige ILI-Datei und verwendet
+`TransferPlanner.Names.DECLARED`. Der wiederverwendbare Java-Adapter
+akzeptiert direkt den Transferplan der jeweiligen Revision.
+
+Der separate XTF-Worker exportiert für den Explorer zusätzlich
+`inspectFile`, `addModel`, `prepareImport`, `pump` und `close`.
+Diese interne Schnittstelle teilt keine Sitzungen mit dem CompilerClient.
+Pro Worker ist ein Import aktiv. Der Host liefert die geprüften Quellen,
+der Worker führt die Kompilation und Transferplanung selbst aus.
+`pump` liefert MORE, EOF oder einen Fehler und stoppt zwischen Ereignissen
+am Füllstand des synchronen Empfängers. Zellwerte sind Strings oder null.
+Das Compiler-Protokoll 3.1 bleibt unverändert.
+
+Die alte SQL-Testoberfläche instanziiert das XTF-Modul separat für SQL-Vorschläge.
+`setFunctions` ersetzt die durch Zeilenumbrüche getrennten Funktionsnamen.
+`completeSql(text, caret, output)` ergänzt das Array um Tupel aus
+Ersetzung, Beschreibung, Start und Ende. Die letzten beiden Felder sind
+dezimale UTF-16-Offsets als Strings. Das Ende ist exklusiv.
+
+Für `prepareImport` bindet ein isolierter SDK-Workspace die über
+`addModel` gelieferten Quellen entsprechend der Sprache des XTF-Headers.
+Der Import führt keine weiteren Netzwerkabrufe im Worker aus.
+Bei Ablehnung enthält COMPILER_ERROR bis zu drei Compilerdiagnosen.
+
+### IQL-Adapter v1 der separaten XTF-Probe
+
+`finishImport()` schliesst den Reader und erhält den TransferPlan.
+`resolveRoles()` liefert die Anweisung zur Rollenauflösung nach den
+Referenzen. `iql(text, caret, output, parameters)` liefert bei Erfolg den leeren
+String. parameters enthält Tupel aus Name, Typ und Wert als Strings. Fehler der IQL-Bindung enthalten Code und UTF-16-Bereich.
+Ein nichtnegativer Offset fordert Vorschläge an. Mit -2 erhält der Host
+die Abschlussprüfung und Hervorhebungen. Mit -1 erhält er das interne
+Programm mit Versionssatz 1, Vorprüfungen, Parameterwerten und
+Cursorlayout. Spaltenindizes sind einsbasiert. Null als Index steht
+für eine fehlende Zusatzspalte. Das Protokoll setzt den gemeinsamen
+Build mit dem Explorer voraus. `close()` verwirft auch den Plan.
+
+Bei Bindungsfehlern kann v1 zusätzlich Korrekturen in `output` liefern.
+Jede Folge beginnt mit `["correction", Titel]`. Die folgenden
+`["edit", Start, Ende, Ersatz]` gehören bis zum nächsten Titel zu diesem
+Vorschlag. Start und exklusives Ende stehen als dezimale UTF-16-Offsets
+im ursprünglichen Text. Alle Änderungen eines Vorschlags werden zusammen
+in umgekehrter Reihenfolge angewendet. Der Fehlerstring bleibt unverändert.
