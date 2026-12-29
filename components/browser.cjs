@@ -8,7 +8,7 @@ fs.cpSync("build/components", site, { recursive: true });
 fs.cpSync("../interlis-lab-web-component/dist", site + "/lab", {
   recursive: true,
 });
-const book = "../doc-interlis-userhb/docs/labs/tramlinie/";
+const book = "../interlis-lab-web-component/test-page/labs/tramlinie/";
 fs.copyFileSync(book + "lab.json", site + "/lab.json");
 fs.writeFileSync(
   site + "/Bahnen.ili",
@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
   res.end(fs.readFileSync(file));
 });
 server.listen(0, "127.0.0.1", async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
