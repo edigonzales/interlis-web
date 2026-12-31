@@ -35,14 +35,25 @@ try {
   const session = await client.openSession({sources: [{sourceId, text}]});
   const result = await client.compile(session, {
     expectedWorkspaceRevision: client.state(session).workspaceRevision,
+    diagnosticLanguage: 'de',
     roots: [{kind: 'bySource', source: sourceId}]
   });
-  console.log(result.outcome);
+  const diagnostics = result.outcome === 'failed' ? [result.diagnostic]
+    : result.outcome === 'cancelled' ? [] : result.diagnostics;
+  for (const diagnostic of diagnostics) {
+    console.log(diagnostic.message);
+    if (diagnostic.hint) console.log(diagnostic.hint);
+  }
   await client.closeSession(session);
 } finally {
   await client.dispose();
 }
 ```
+
+Ohne `diagnosticLanguage` erhältst du englische Meldungen. Bei `analyze`
+funktioniert dieselbe Option. Verwende im DOM `element.textContent = diagnostic.message`,
+denn eine Meldung kann Text aus dem Modell enthalten. Für die Markierung im
+Editor steht weiterhin `diagnostic.range` zur Verfügung.
 
 Optionale Parameter von `new CompilerClient(options)`
 

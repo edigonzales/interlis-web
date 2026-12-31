@@ -89,6 +89,27 @@ Bei `status: "error"` steht anstelle von `result` ein Objekt `error` mit `code`,
 
 `protocolVersion` wird getrennt von Tool-, Sprach-, Diagramm- und Datenbankprofilversionen geführt. Die Bridge 3.1 lehnt andere Protokollversionen mit `UNSUPPORTED_PROTOCOL` ab. Clients dürfen additive optionale Antwortfelder ignorieren. Unbekannte Operationsnamen und unbekannte diskriminierende Varianten in Pflichtdaten werden als Fehler behandelt. JSON-Schemas und TypeScript-Typen sind neben den Java-DTOs zu pflegen, und Vertragstests verhindern deren Auseinanderlaufen.
 
+### Meldungen für die Anzeige
+
+`analyze` und `compile` akzeptieren in `params` das optionale Feld
+`diagnosticLanguage`. Erlaubt sind `"en"` (Standard) und `"de"`. Andere Werte
+einschliesslich `null` führen vor dem Compilerlauf zu `INVALID_REQUEST`.
+Die Sprache gilt nur für diese Antwort. Sie verändert weder Konfiguration
+noch Revisionen, Diagnose-IDs oder Gate-Entscheidungen.
+
+Die Bridge formatiert jede Compilerdiagnose mit dem `DiagnosticMessageFormatter`
+des eingebundenen SDK. `message` enthält den Meldungstext, `hint` einen
+zusätzlichen Hinweis, sofern vorhanden. Beide sind Klartext ohne HTML.
+Das gilt für `diagnostics[]` und für `diagnostic` bei `outcome: "failed"`.
+`code`, `messageKey`, typisierte Argumente und UTF-16-Bereiche bleiben für
+die maschinelle Verarbeitung erhalten. Protokollfehler in `error` haben
+weiterhin ihren eigenen Vertrag.
+
+Version 3.1 bleibt bestehen. Die Anfrageerweiterung ist optional und bestehende
+Clients können die zusätzlichen Antwortfelder ignorieren. Ältere 3.1-Runtimes
+können die Anzeigetexte noch nicht liefern. Verwende Client und Runtime aus
+demselben Paket.
+
 <a id="operationen-und-methodenkontrakte"></a>
 ### Operationen und Methodenkontrakte
 
@@ -99,8 +120,8 @@ Bei `status: "error"` steht anstelle von `result` ein Objekt `error` mit `code`,
 | `updateSources` | Erwartete WorkspaceRevision, geordnete Liste von SourceUpdates. | `BatchUpdateReceipt` aus dem atomaren `Workspace.applyBatch`; kein Teilcommit. |
 | `removeSource` | SourceId und erwartete SourceRevision. | Atomare Entfernung oder Versionsfehler. |
 | `setConfiguration` | Erwartete WorkspaceRevision, vollständig neue Konfiguration. | Neue Revision/Fingerprints oder No-op; keine implizite Repositoryabfrage. |
-| `analyze` | Erwartete WorkspaceRevision, Wurzeln, Analyseumfang. | SnapshotId, Coverage, Diagnostik und explizit fehlende Modellanforderungen. Kein Produktionsschema. |
-| `compile` | Erwartete WorkspaceRevision, Wurzeln, Compileroptionen gemäss Konfiguration. | `outcome: succeeded` mit schemaId/snapshotId oder `outcome: rejected` mit snapshotId/Diagnostik und unveränderter RejectionSummary des Gates. Interner Fehler und Abbruch bleiben getrennt. |
+| `analyze` | Erwartete WorkspaceRevision, Wurzeln, Analyseumfang, optional `diagnosticLanguage`. | SnapshotId, Coverage, Diagnostik und explizit fehlende Modellanforderungen. Kein Produktionsschema. |
+| `compile` | Erwartete WorkspaceRevision, Wurzeln, Compileroptionen gemäss Konfiguration, optional `diagnosticLanguage`. | `outcome: succeeded` mit schemaId/snapshotId oder `outcome: rejected` mit snapshotId/Diagnostik und unveränderter RejectionSummary des Gates. Interner Fehler und Abbruch bleiben getrennt. |
 | `query` | SnapshotId und getaggte Query aus [Workspace-Vertrag](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/workspace-and-lsp.md). | Getaggtes QueryResult; keine verdeckte Neuanalyse eines anderen Stands. |
 | `diagram` | SnapshotId oder geprüfte schemaId, versionierte Diagrammoptionen. | DiagramDocument aus [Projektionsvertrag](https://github.com/edigonzales/interlis-compiler/blob/main/docs/contracts/projection.md) oder typisierte Fehler für nicht unterstützte Optionen und ungültige Eingaben. |
 | `releaseSnapshot` | SnapshotId. | Idempotente Freigabe des Client-Halteanspruchs; danach darf der Snapshot entfernt sein. |

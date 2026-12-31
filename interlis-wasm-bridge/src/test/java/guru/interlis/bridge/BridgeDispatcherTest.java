@@ -87,6 +87,42 @@ class BridgeDispatcherTest {
     }
 
     @Test
+    void localizedMessagesAndHintsLeaveDiagnosticIdentityAndSourceDataUnchanged() {
+        var bridge = new BridgeDispatcher();
+        var model = "INTERLIS 2.4; MODEL M AT \"x\" VERSION \"1\" = DOMAIN Label=TEXT; Label=BOOLEAN; END M.";
+        var session = BridgeCodec.string(result(call(bridge, "openSession", null, Map.of(
+                "sources", JsonValues.array(List.of(JsonValues.object(
+                        "sourceId", JsonValues.string("memory:/M.ili"), "text", JsonValues.string(model)))),
+                "limits", JsonValues.object("maxRetainedSnapshots", JsonValues.number(2))))), "sessionId");
+        var params = new LinkedHashMap<String, JsonValue>();
+        params.put("expectedWorkspaceRevision", JsonValues.string("1"));
+        params.put("roots", roots("M"));
+        for (var invalid : List.of(JsonValues.string("fr"), JsonValues.number(1), JsonValue.NULL)) {
+            params.put("diagnosticLanguage", invalid);
+            for (String operation : List.of("compile", "analyze"))
+                assertEquals("INVALID_REQUEST", errorCode(call(bridge, operation, session, params)));
+        }
+
+        // Invalid language requests must not use either of the two available snapshot slots.
+        params.put("diagnosticLanguage", JsonValues.string("de"));
+        var compiled = result(call(bridge, "compile", session, params));
+        assertEquals("rejected", BridgeCodec.string(compiled, "outcome"));
+        var german = BridgeCodec.object(BridgeCodec.array(compiled, "diagnostics").values().getFirst());
+        assertEquals("ILI-SEM-0010", BridgeCodec.string(german, "code"));
+        assertEquals("Der Typname 'Label' ist in diesem Namensraum bereits deklariert.", BridgeCodec.string(german, "message"));
+        assertEquals("Verwende unterschiedliche Namen für die kollidierenden Deklarationen.", BridgeCodec.string(german, "hint"));
+
+        params.remove("diagnosticLanguage");
+        var analyzed = result(call(bridge, "analyze", session, params));
+        assertEquals("1", BridgeCodec.string(analyzed, "workspaceRevision"));
+        var expected = new LinkedHashMap<>(german.members());
+        expected.put("message", JsonValues.string("The type name 'Label' is already declared in this namespace."));
+        expected.put("hint", JsonValues.string("Use distinct names for the conflicting declarations."));
+        assertEquals(List.of(new JsonValue.JsonObject(expected)), BridgeCodec.array(analyzed, "diagnostics").values());
+        assertEquals("ok", status(call(bridge, "closeSession", session, Map.of())));
+    }
+
+    @Test
     void missingModelsAndInvalidProtocolAreTyped() {
         BridgeDispatcher bridge = new BridgeDispatcher();
         JsonValue.JsonObject opened = call(bridge, "openSession", null, Map.of());

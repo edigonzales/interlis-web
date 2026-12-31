@@ -94,6 +94,13 @@ function registerCompilerTests(load) {
       assert.equal(rejected.outcome, 'rejected');
       assert.deepEqual(rejected.rejection.reasons, ['SOURCE_ERRORS']);
       const diagnostic = rejected.diagnostics.find(d => d.code === 'ILI-SEM-0001');
+      assert.equal(diagnostic.message, "The name 'Missing' cannot be resolved at this location.");
+      assert.equal(diagnostic.hint, undefined);
+      const german = ok(request('analyze', {
+        expectedWorkspaceRevision: update.workspaceRevision,
+        roots: [{kind: 'byName', modelName: 'Exact'}], diagnosticLanguage: 'de'
+      })).diagnostics.find(d => d.code === diagnostic.code);
+      assert.deepEqual(german, {...diagnostic, message: "Der Name 'Missing' kann an dieser Stelle nicht aufgelöst werden."});
       assert.deepEqual(diagnostic.range, {
         source: sourceId, revision: '1', startOffset: broken.indexOf('Missing'), endOffset: broken.indexOf('Missing') + 7
       });

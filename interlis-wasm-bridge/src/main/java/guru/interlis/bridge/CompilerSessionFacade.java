@@ -17,6 +17,7 @@ import guru.interlis.compiler.query.DefinitionTarget;
 import guru.interlis.compiler.query.HoverInfo;
 import guru.interlis.compiler.query.LanguageQueries;
 import guru.interlis.diagnostics.Diagnostic;
+import guru.interlis.diagnostics.DiagnosticLanguage;
 import guru.interlis.execution.CancellationToken;
 import guru.interlis.execution.OperationCancelledException;
 import guru.interlis.execution.RunContextFactory;
@@ -126,6 +127,7 @@ final class CompilerSessionFacade {
     }
 
     JsonValue.JsonObject analyze(JsonValue.JsonObject params) {
+        var language = BridgeCodec.diagnosticLanguage(params);
         requireSnapshotCapacity();
         WorkspaceRevision expected = expectedWorkspaceRevision(params);
         List<ModelSelector> roots = roots(params);
@@ -135,7 +137,7 @@ final class CompilerSessionFacade {
         AnalysisSnapshot analysis = engine.analyze(capture.request(), capture.reuse(), token);
         workspace.acceptAnalysis(capture, analysis);
         snapshots.put(analysis.snapshotId().value(), analysis);
-        Map<String, JsonValue> result = analysisResult(analysis);
+        Map<String, JsonValue> result = analysisResult(analysis, language);
         List<JsonValue> missing = new ArrayList<>();
         for (var pending : capture.resolution().pendingFetches()) {
             missing.add(JsonValues.object("modelName", JsonValues.string(pending.modelName()),
@@ -149,6 +151,7 @@ final class CompilerSessionFacade {
     }
 
     JsonValue.JsonObject compile(JsonValue.JsonObject params) {
+        var language = BridgeCodec.diagnosticLanguage(params);
         requireSnapshotCapacity();
         WorkspaceRevision expected = expectedWorkspaceRevision(params);
         List<ModelSelector> roots = roots(params);
@@ -166,14 +169,14 @@ final class CompilerSessionFacade {
                 result.put("schemaId", JsonValues.string(schemaId));
                 result.put("snapshotId", JsonValues.string(
                         succeeded.analysis().snapshotId().value()));
-                result.put("diagnostics", diagnostics(succeeded.analysis()));
+                result.put("diagnostics", diagnostics(succeeded.analysis(), language));
             }
             case CompilationOutcome.Rejected rejected -> {
                 snapshots.put(rejected.analysis().snapshotId().value(), rejected.analysis());
                 result.put("outcome", JsonValues.string("rejected"));
                 result.put("snapshotId", JsonValues.string(
                         rejected.analysis().snapshotId().value()));
-                result.put("diagnostics", diagnostics(rejected.analysis()));
+                result.put("diagnostics", diagnostics(rejected.analysis(), language));
                 result.put("rejection", rejection(rejected, roots, compilation.capture()));
             }
             case CompilationOutcome.Cancelled cancelled -> {
@@ -184,7 +187,7 @@ final class CompilerSessionFacade {
             case CompilationOutcome.Failed failed -> {
                 result.put("outcome", JsonValues.string("failed"));
                 result.put("failureId", JsonValues.string(failed.failureId().value()));
-                result.put("diagnostic", new BridgeCodec().diagnostic(failed.error()));
+                result.put("diagnostic", BridgeCodec.diagnostic(failed.error(), language));
             }
         }
         return new JsonValue.JsonObject(result);
@@ -376,7 +379,7 @@ final class CompilerSessionFacade {
                         .map(Enum::name).toList()));
     }
 
-    private Map<String, JsonValue> analysisResult(AnalysisSnapshot analysis) {
+    private Map<String, JsonValue> analysisResult(AnalysisSnapshot analysis, DiagnosticLanguage language) {
         Map<String, JsonValue> result = new LinkedHashMap<>();
         result.put("workspaceRevision", JsonValues.string(Long.toString(
                 workspace.currentRevision().value())));
@@ -390,18 +393,17 @@ final class CompilerSessionFacade {
                         "revision", JsonValues.string(Long.toString(entry.getValue().value()))))
                 .toList();
         result.put("sources", JsonValues.array(sources));
-        result.put("diagnostics", diagnostics(analysis));
+        result.put("diagnostics", diagnostics(analysis, language));
         result.put("coverage", JsonValues.object("requestedRootsChecked", JsonValues.bool(false),
                 "incomplete", JsonValues.strings(analysis.coverage().incompleteEntries().stream()
                         .map(e -> e.phase().name() + ":" + e.status()).toList())));
         return result;
     }
 
-    private JsonValue.JsonArray diagnostics(AnalysisSnapshot analysis) {
+    private static JsonValue.JsonArray diagnostics(AnalysisSnapshot analysis, DiagnosticLanguage language) {
         List<JsonValue> diagnostics = new ArrayList<>();
-        BridgeCodec codec = new BridgeCodec();
         for (Diagnostic diagnostic : analysis.diagnostics()) {
-            diagnostics.add(codec.diagnostic(diagnostic));
+            diagnostics.add(BridgeCodec.diagnostic(diagnostic, language));
         }
         return JsonValues.array(diagnostics);
     }

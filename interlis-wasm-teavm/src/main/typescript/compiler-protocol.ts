@@ -61,10 +61,17 @@ export interface ConfigurationReceiptDto {
   readonly previousWorkspaceRevision: Revision; readonly workspaceRevision: Revision; readonly changed: boolean; readonly configurationFingerprint: string;
 }
 export type RootSelectorDto = ({readonly kind: 'byName'} & ModelSelectionDto) | {readonly kind: 'bySource'; readonly source: string};
-export interface AnalysisRequestDto { readonly expectedWorkspaceRevision: Revision; readonly roots: readonly RootSelectorDto[]; }
+export interface AnalysisRequestDto {
+  readonly expectedWorkspaceRevision: Revision; readonly roots: readonly RootSelectorDto[];
+  /** Presentation language for this response only. Defaults to English. */
+  readonly diagnosticLanguage?: 'en' | 'de';
+}
 export type CompileRequestDto = AnalysisRequestDto;
 export interface DiagnosticDto {
   readonly id: string; readonly code: string; readonly severity: string; readonly phase: string; readonly messageKey: string;
+  /** Plain display text from the compiler catalog. Render as text, never as HTML. */
+  readonly message: string;
+  readonly hint?: string;
   readonly range?: SourceRangeDto; readonly arguments: readonly {readonly name: string; readonly kind: string; readonly value: string}[];
   readonly causeId?: string; readonly symbolId?: string;
 }

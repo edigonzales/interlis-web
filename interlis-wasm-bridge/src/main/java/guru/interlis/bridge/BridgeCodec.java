@@ -2,6 +2,8 @@ package guru.interlis.bridge;
 
 import guru.interlis.diagnostics.Diagnostic;
 import guru.interlis.diagnostics.DiagnosticArgument;
+import guru.interlis.diagnostics.DiagnosticLanguage;
+import guru.interlis.diagnostics.DiagnosticMessageFormatter;
 import guru.interlis.execution.CancellationReason;
 import guru.interlis.model.VersionManifest;
 
@@ -18,6 +20,8 @@ public final class BridgeCodec {
     public static final String PROTOCOL = VersionManifest.PROTOCOL_NAME;
     public static final String PROTOCOL_VERSION = VersionManifest.PROTOCOL_VERSION;
     public static final String TOOL_VERSION = VersionManifest.TOOL_VERSION;
+
+    private static final DiagnosticMessageFormatter MESSAGES = new DiagnosticMessageFormatter();
 
     BridgeRequest decode(String json) {
         JsonValue value;
@@ -84,13 +88,27 @@ public final class BridgeCodec {
         return Json.write(new JsonValue.JsonObject(response));
     }
 
-    JsonValue.JsonObject diagnostic(Diagnostic diagnostic) {
+    /** Per-request presentation only. Validate before allocating a snapshot or running the compiler. */
+    static DiagnosticLanguage diagnosticLanguage(JsonValue.JsonObject params) {
+        if (!params.members().containsKey("diagnosticLanguage")) return DiagnosticLanguage.EN;
+        return switch (string(params, "diagnosticLanguage")) {
+            case "en" -> DiagnosticLanguage.EN;
+            case "de" -> DiagnosticLanguage.DE;
+            default -> throw new BridgeException("INVALID_REQUEST", "diagnosticLanguage must be en or de");
+        };
+    }
+
+    /** Includes plain display text alongside the original revision-bound diagnostic data. */
+    static JsonValue.JsonObject diagnostic(Diagnostic diagnostic, DiagnosticLanguage language) {
         Map<String, JsonValue> object = new LinkedHashMap<>();
         object.put("id", JsonValues.string(diagnostic.id().value()));
         object.put("code", JsonValues.string(diagnostic.code().value()));
         object.put("severity", JsonValues.string(diagnostic.severity().name()));
         object.put("phase", JsonValues.string(diagnostic.phase().name()));
         object.put("messageKey", JsonValues.string(diagnostic.messageKey()));
+        var formatted = MESSAGES.format(diagnostic, language);
+        object.put("message", JsonValues.string(formatted.text()));
+        formatted.hint().ifPresent(hint -> object.put("hint", JsonValues.string(hint)));
         diagnostic.primaryRange().ifPresent(range -> object.put("range",
                 JsonValues.object("source", JsonValues.string(range.source().value()),
                         "revision", JsonValues.string(Long.toString(range.revision().value())),
